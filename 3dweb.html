@@ -1,0 +1,2094 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A Joabb Simson — Monograph &amp; 3D Shinobi Architecture</title>
+
+  <!-- Google Fonts: Cormorant Garamond, Cinzel, Space Grotesk & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#060608',
+            crimson: '#D90429',
+            crimsonBright: '#FF1E38',
+            stark: '#FAFAFA',
+            ash: '#8E929B',
+          },
+          fontFamily: {
+            cinzel: ['"Cinzel"', 'serif'],
+            editorial: ['"Cormorant Garamond"', 'serif'],
+            sans: ['"Space Grotesk"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Three.js r128 + Post-Processing Dependencies -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
+  <style>
+    :root {
+      --bg-obsidian: #060608;
+      --crimson: #D90429;
+      --crimson-bright: #FF1E38;
+      --stark-white: #FAFAFA;
+      --hairline: rgba(250, 250, 250, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-obsidian);
+      color: var(--stark-white);
+      font-family: 'Space Grotesk', sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Fixed Full-Viewport WebGL Canvas */
+    #shinobi-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+      display: block;
+    }
+
+    /* Atmospheric Dojo Vignette & Film Grain */
+    .dojo-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 52% 48%, transparent 32%, rgba(6, 6, 8, 0.86) 100%),
+        linear-gradient(180deg, rgba(6, 6, 8, 0.78) 0%, transparent 15%, transparent 84%, rgba(6, 6, 8, 0.94) 100%);
+    }
+
+    .film-grain {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0.032;
+      background-image: radial-gradient(#FAFAFA 0.65px, transparent 0.65px);
+      background-size: 3px 3px;
+    }
+
+    /* Custom Architectural Blade Reticle Cursor (Desktop Fine Pointer Only) */
+    @media (pointer: fine) {
+      #blade-cursor {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 34px;
+        height: 34px;
+        pointer-events: none;
+        z-index: 9999;
+        transform: translate3d(-100px, -100px, 0);
+        transition: width 0.25s ease, height 0.25s ease, opacity 0.25s ease;
+        mix-blend-mode: difference;
+      }
+      #blade-cursor.is-hovering {
+        width: 54px;
+        height: 54px;
+      }
+    }
+    @media (pointer: coarse) {
+      #blade-cursor {
+        display: none !important;
+      }
+    }
+
+    /* Architectural Exhibition Plate (Monograph Surface) */
+    .monograph-plate {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(160deg, rgba(12, 12, 16, 0.82) 0%, rgba(6, 6, 8, 0.74) 100%);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--hairline);
+      transition: border-color 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+                  background 0.45s ease;
+    }
+
+    .monograph-plate::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(115deg, transparent 30%, rgba(255, 30, 56, 0.08) 50%, transparent 70%);
+      transform: translateX(-120%);
+      transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .monograph-plate:hover {
+      border-color: rgba(255, 30, 56, 0.52);
+    }
+
+    .monograph-plate:hover::after {
+      transform: translateX(120%);
+    }
+
+    /* Corner Registration Marks for Swiss-Japanese Precision */
+    .reg-marks {
+      position: relative;
+    }
+    .reg-marks::before,
+    .reg-marks::after {
+      content: '';
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      pointer-events: none;
+      border-color: #FF1E38;
+      border-style: solid;
+      opacity: 0.75;
+    }
+    .reg-marks::before {
+      top: -1px;
+      left: -1px;
+      border-width: 1px 0 0 1px;
+    }
+    .reg-marks::after {
+      bottom: -1px;
+      right: -1px;
+      border-width: 0 1px 1px 0;
+    }
+
+    /* Vertical Japanese Typography Rail */
+    .tategaki {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      letter-spacing: 0.42em;
+    }
+
+    /* Scroll Reveal Choreography */
+    .reveal-block {
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal-block.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Minimal Scrollbar */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #060608;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D90429;
+    }
+
+    @keyframes katanaPulse {
+      0% { transform: scaleY(0); transform-origin: top; opacity: 0.15; }
+      50% { transform: scaleY(1); transform-origin: top; opacity: 1; }
+      51% { transform: scaleY(1); transform-origin: bottom; opacity: 1; }
+      100% { transform: scaleY(0); transform-origin: bottom; opacity: 0.15; }
+    }
+    .animate-katana-line {
+      animation: katanaPulse 2.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+    }
+  </style>
+</head>
+<body class="selection:bg-crimson selection:text-stark">
+
+  <!-- Custom Architectural Blade Reticle Cursor -->
+  <div id="blade-cursor" aria-hidden="true">
+    <svg viewBox="0 0 40 40" class="w-full h-full">
+      <circle cx="20" cy="20" r="14" fill="none" stroke="#FAFAFA" stroke-width="0.8" stroke-dasharray="3 3" />
+      <line x1="20" y1="2" x2="20" y2="10" stroke="#FF1E38" stroke-width="1.2" />
+      <line x1="20" y1="30" x2="20" y2="38" stroke="#FF1E38" stroke-width="1.2" />
+      <line x1="2" y1="20" x2="10" y2="20" stroke="#FF1E38" stroke-width="1.2" />
+      <line x1="30" y1="20" x2="38" y2="20" stroke="#FF1E38" stroke-width="1.2" />
+      <circle cx="20" cy="20" r="1.8" fill="#FF1E38" />
+    </svg>
+  </div>
+
+  <!-- Fixed 3D WebGL Shinobi Canvas & Atmospheric Layers -->
+  <canvas id="shinobi-canvas" aria-hidden="true"></canvas>
+  <div class="dojo-vignette" aria-hidden="true"></div>
+  <div class="film-grain" aria-hidden="true"></div>
+
+  <!-- Left Edge Vertical Scroll Progress Rail with Chapter Markers (Desktop) -->
+  <aside aria-label="Chapter Progress Rail" class="hidden lg:flex fixed left-7 top-1/2 -translate-y-1/2 z-30 flex-col items-center gap-4 select-none">
+    <span class="font-mono text-[9px] tracking-[0.25em] text-stark/45">01</span>
+    <div class="relative w-[1px] h-52 bg-stark/15">
+      <div id="vertical-blade-rail" class="w-full h-0 bg-gradient-to-b from-crimson via-crimsonBright to-stark transition-[height] duration-75 ease-out"></div>
+      <!-- 5 Chapter Ticks -->
+      <a href="#ch-unsheathe" title="I. Unsheathe" class="interactive-link absolute -left-[3px] top-0 w-[7px] h-[1px] bg-stark/50 hover:bg-crimsonBright"></a>
+      <a href="#ch-discipline" title="II. Discipline" class="interactive-link absolute -left-[3px] top-1/4 w-[7px] h-[1px] bg-stark/50 hover:bg-crimsonBright"></a>
+      <a href="#ch-artifacts" title="III. Forged Artifacts" class="interactive-link absolute -left-[3px] top-2/4 w-[7px] h-[1px] bg-stark/50 hover:bg-crimsonBright"></a>
+      <a href="#ch-philosophy" title="IV. Philosophy" class="interactive-link absolute -left-[3px] top-3/4 w-[7px] h-[1px] bg-stark/50 hover:bg-crimsonBright"></a>
+      <a href="#ch-colophon" title="V. Colophon" class="interactive-link absolute -left-[3px] bottom-0 w-[7px] h-[1px] bg-stark/50 hover:bg-crimsonBright"></a>
+    </div>
+    <span class="font-mono text-[9px] tracking-[0.25em] text-crimsonBright">05</span>
+  </aside>
+
+  <!-- Right Edge Vertical Japanese Monograph Watermark (Desktop) -->
+  <aside aria-hidden="true" class="hidden xl:flex fixed right-7 top-1/2 -translate-y-1/2 z-20 flex-col items-center gap-5 pointer-events-none select-none">
+    <span class="w-[1px] h-16 bg-gradient-to-b from-transparent to-crimsonBright/70"></span>
+    <span class="tategaki font-cinzel text-[11px] font-bold text-stark/30">忍び・匠・技・静寂</span>
+    <span class="w-[1px] h-16 bg-gradient-to-t from-transparent to-crimsonBright/70"></span>
+  </aside>
+
+  <!-- Top Editorial Header Bar -->
+  <header class="fixed top-0 left-0 right-0 z-40 bg-obsidian/80 backdrop-blur-xl border-b border-stark/[0.12]">
+    <div class="max-w-7xl mx-auto px-5 sm:px-10 lg:px-14 h-16 sm:h-20 flex items-center justify-between">
+      <!-- Monograph Seal -->
+      <a href="#ch-unsheathe" class="interactive-link group flex items-center gap-3.5 focus:outline-none">
+        <div class="w-8 h-8 border border-crimsonBright/60 bg-crimson/10 flex items-center justify-center relative">
+          <!-- Sukashi Tsuba Geometric Seal -->
+          <svg class="w-4 h-4 text-crimsonBright group-hover:rotate-45 transition-transform duration-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <polygon points="12,2 15,9 22,12 15,15 12,22 9,15 2,12 9,9" />
+            <circle cx="12" cy="12" r="2" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <span class="font-cinzel font-bold tracking-[0.22em] text-xs sm:text-sm text-stark uppercase block">
+            A Joabb Simson
+          </span>
+          <span class="font-mono text-[9px] tracking-[0.24em] text-ash uppercase hidden sm:block">
+            Monograph // ECE &amp; Spatial 3D
+          </span>
+        </div>
+      </a>
+
+      <!-- Minimal Chapter Index Links -->
+      <nav aria-label="Editorial Index" class="hidden md:flex items-center gap-8 font-mono text-[10px] uppercase tracking-[0.24em] text-stark/65">
+        <a href="#ch-discipline" class="interactive-link hover:text-crimsonBright transition-colors">01 / Discipline</a>
+        <a href="#ch-artifacts" class="interactive-link hover:text-crimsonBright transition-colors">02 / Artifacts</a>
+        <a href="#ch-philosophy" class="interactive-link hover:text-crimsonBright transition-colors">03 / Philosophy</a>
+        <a href="#ch-colophon" class="interactive-link hover:text-crimsonBright transition-colors">04 / Colophon</a>
+      </nav>
+
+      <!-- Live Chapter Readout -->
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2.5 px-3 py-1.5 border border-stark/[0.14] bg-obsidian/70 font-mono text-[10px] tracking-[0.2em] text-stark/85">
+          <span class="w-1.5 h-1.5 bg-crimsonBright"></span>
+          <span id="chapter-telemetry">I // UNSHEATHE</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Razor Hairline Progress -->
+    <div class="w-full h-[1px] bg-stark/[0.08]">
+      <div id="top-blade-rail" class="h-full w-0 bg-crimsonBright transition-[width] duration-75 ease-out"></div>
+    </div>
+  </header>
+
+  <!-- Main Static Editorial Scroll Flow -->
+  <main class="relative z-10">
+
+    <!-- ===================================================================
+         CHAPTER I: UNSHEATHE (0% — 20% SCROLL)
+         Monumental Swiss-Japanese Title & Scroll-Linked Katana Draw
+    ==================================================================== -->
+    <section id="ch-unsheathe" class="min-h-screen flex flex-col justify-between pt-28 pb-10 px-5 sm:px-10 lg:px-16 max-w-7xl mx-auto">
+      <!-- Top Architectural Metadata Strip -->
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-stark/[0.12] pb-4 reveal-block is-visible">
+        <div class="flex items-center gap-3 font-mono text-[10px] sm:text-[11px] tracking-[0.24em] text-stark/80 uppercase">
+          <span class="text-crimsonBright font-semibold">INDEX 00</span>
+          <span class="text-stark/25">/</span>
+          <span>SRM INSTITUTE OF SCIENCE &amp; TECHNOLOGY, TRICHY</span>
+        </div>
+        <div class="font-mono text-[10px] sm:text-[11px] tracking-[0.24em] text-ash uppercase">
+          TAMAHAGANE &bull; SILICON &bull; FORM
+        </div>
+      </div>
+
+      <!-- Center Asymmetric Monumental Typography -->
+      <div class="my-auto py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+        <div class="lg:col-span-9">
+          <p class="font-mono text-[11px] sm:text-xs uppercase tracking-[0.36em] text-crimsonBright mb-5 reveal-block is-visible" style="transition-delay: 80ms;">
+            忍びの設計 &mdash; The Silent Architect
+          </p>
+          <h1 class="font-cinzel font-black text-5xl sm:text-7xl lg:text-[5.8rem] leading-[0.92] tracking-[0.02em] text-stark uppercase reveal-block is-visible" style="transition-delay: 150ms;">
+            A JOABB<br />
+            <span class="text-transparent bg-clip-text bg-gradient-to-r from-stark via-stark to-crimsonBright">
+              SIMSON
+            </span>
+          </h1>
+          <p class="mt-7 font-mono text-xs sm:text-sm uppercase tracking-[0.22em] text-stark/85 leading-relaxed max-w-2xl reveal-block is-visible" style="transition-delay: 220ms;">
+            Electronics &amp; Communication Engineer // Interactive 3D &amp; Systems Designer
+          </p>
+          <p class="mt-5 font-editorial italic text-xl sm:text-2xl text-stark/70 max-w-xl leading-relaxed reveal-block is-visible" style="transition-delay: 290ms;">
+            “Forging deterministic analog-digital hardware, accessible human-centered interfaces, and tactile WebGL architectures with disciplined restraint.”
+          </p>
+        </div>
+
+        <!-- Right Monograph Spec Box -->
+        <div class="lg:col-span-3 reveal-block is-visible" style="transition-delay: 340ms;">
+          <div class="monograph-plate reg-marks p-5 space-y-3">
+            <div class="flex items-center justify-between font-mono text-[10px] text-crimsonBright tracking-widest">
+              <span>EDITION 2026</span>
+              <span>V.04</span>
+            </div>
+            <div class="h-[1px] bg-stark/[0.12]"></div>
+            <dl class="space-y-2 font-mono text-[10px] tracking-wider">
+              <div class="flex justify-between">
+                <dt class="text-ash">DISCIPLINE</dt>
+                <dd class="text-stark">B.TECH ECE</dd>
+              </div>
+              <div class="flex justify-between">
+                <dt class="text-ash">CRAFT</dt>
+                <dd class="text-stark">UI/UX &amp; 3D</dd>
+              </div>
+              <div class="flex justify-between">
+                <dt class="text-ash">ORIGIN</dt>
+                <dd class="text-stark">TAMIL NADU, IN</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Scroll Instruction Strip -->
+      <div class="flex items-end justify-between border-t border-stark/[0.12] pt-5 reveal-block is-visible" style="transition-delay: 380ms;">
+        <div class="flex items-center gap-4">
+          <div class="w-[1px] h-10 bg-stark/20 relative overflow-hidden">
+            <div class="w-full h-full bg-crimsonBright animate-katana-line"></div>
+          </div>
+          <div>
+            <p class="font-mono text-[10px] uppercase tracking-[0.28em] text-stark">Scroll to Unsheathe Blade</p>
+            <p class="font-mono text-[10px] text-ash mt-0.5 tracking-wider">Shinogi-Zukuri Katana &bull; Urushi Saya &bull; Bloom Optics</p>
+          </div>
+        </div>
+        <div class="hidden sm:flex items-center gap-4 font-mono text-[10px] tracking-[0.24em] text-ash">
+          <span>STATIC EXHIBITION</span>
+          <span class="text-crimsonBright">&#9670;</span>
+          <span>5 CHAPTERS</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         CHAPTER II: DISCIPLINE / 匠 (20% — 45% SCROLL)
+         Editorial Split-Screen Layout & Bespoke SVG Technical Schematics
+    ==================================================================== -->
+    <section id="ch-discipline" class="min-h-screen py-28 sm:py-36 px-5 sm:px-10 lg:px-16 max-w-7xl mx-auto flex items-center">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-start w-full">
+        <!-- Left Sticky Architectural Manifesto -->
+        <div class="lg:col-span-5 lg:sticky lg:top-28 space-y-6 reveal-block">
+          <div class="flex items-center gap-3 font-mono text-[11px] tracking-[0.28em] text-crimsonBright uppercase">
+            <span>01 / IV</span>
+            <span class="w-8 h-[1px] bg-crimsonBright"></span>
+            <span>DISCIPLINE // 匠</span>
+          </div>
+
+          <h2 class="font-cinzel font-bold text-3xl sm:text-5xl leading-[1.06] tracking-tight text-stark">
+            Precision Is An Aesthetic Choice.
+          </h2>
+
+          <p class="font-editorial text-xl sm:text-2xl text-stark/80 leading-relaxed">
+            Like folded tamahagane steel tempered along a crystalline hamon boundary, great engineering eliminates excess until only structural truth remains.
+          </p>
+
+          <p class="text-sm sm:text-base text-ash leading-relaxed font-light">
+            Bridging low-level analog &amp; embedded electronics with spatial 3D interfaces, every system is architected from first principles—signal integrity, ergonomic clarity, and sub-millisecond responsiveness.
+          </p>
+
+          <!-- Engraved Japanese Seal Box -->
+          <div class="monograph-plate p-5 border-l-2 border-l-crimsonBright">
+            <div class="flex items-center justify-between font-mono text-[10px] text-crimsonBright tracking-[0.22em] mb-2">
+              <span>INSCRIPTION // 銘文</span>
+              <span>HRC 62 EDGE</span>
+            </div>
+            <p class="font-mono text-xs text-stark/90 leading-relaxed">
+              “Zero noise in the circuit; zero friction in the interface.”
+            </p>
+          </div>
+        </div>
+
+        <!-- Right 3 Craft Pillars with Bespoke SVG Technical Schematics -->
+        <div class="lg:col-span-7 space-y-6">
+          <!-- Pillar I -->
+          <article class="monograph-plate reg-marks p-6 sm:p-8 reveal-block" style="transition-delay: 80ms;">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-stark/[0.1] font-mono text-[10px] tracking-[0.24em]">
+              <span class="text-crimsonBright uppercase">PILLAR I // HARDWARE &amp; SILICON</span>
+              <span class="text-ash">ANALOG &bull; EMBEDDED &bull; RF</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center mt-6">
+              <div class="sm:col-span-7">
+                <h3 class="font-cinzel font-bold text-xl sm:text-2xl text-stark">
+                  Embedded &amp; Hardware Architecture
+                </h3>
+                <p class="text-sm text-stark/70 leading-relaxed mt-3">
+                  Semiconductor junction behavior, differential operational amplifier conditioning, optical sensor arrays, and microcontroller telemetry engineered for deterministic real-world operation.
+                </p>
+              </div>
+              <!-- Custom SVG Op-Amp & Signal Conditioning Schematic -->
+              <div class="sm:col-span-5 bg-obsidian/90 border border-stark/[0.1] p-3">
+                <svg viewBox="0 0 200 110" class="w-full h-24" fill="none">
+                  <line x1="12" y1="38" x2="58" y2="38" stroke="#FAFAFA" stroke-width="1.2" />
+                  <line x1="12" y1="72" x2="58" y2="72" stroke="#FAFAFA" stroke-width="1.2" />
+                  <polygon points="58,20 58,90 132,55" stroke="#FF1E38" stroke-width="1.6" fill="rgba(217,4,41,0.08)" />
+                  <text x="66" y="43" fill="#FAFAFA" font-family="monospace" font-size="11">+</text>
+                  <text x="66" y="75" fill="#FF1E38" font-family="monospace" font-size="11">&minus;</text>
+                  <line x1="132" y1="55" x2="188" y2="55" stroke="#FAFAFA" stroke-width="1.2" />
+                  <path d="M 36 72 V 98 H 152 V 55" stroke="#FAFAFA" stroke-opacity="0.45" stroke-dasharray="3 2" />
+                  <circle cx="152" cy="55" r="2.5" fill="#FF1E38" />
+                  <text x="14" y="14" fill="#8E929B" font-family="monospace" font-size="8">DIFF-AMP // GAIN STAGE</text>
+                </svg>
+              </div>
+            </div>
+          </article>
+
+          <!-- Pillar II -->
+          <article class="monograph-plate reg-marks p-6 sm:p-8 reveal-block" style="transition-delay: 160ms;">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-stark/[0.1] font-mono text-[10px] tracking-[0.24em]">
+              <span class="text-crimsonBright uppercase">PILLAR II // SPATIAL COMPUTING</span>
+              <span class="text-ash">WEBGL &bull; PBR &bull; SHADERS</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center mt-6">
+              <div class="sm:col-span-7">
+                <h3 class="font-cinzel font-bold text-xl sm:text-2xl text-stark">
+                  Interactive 3D &amp; Spatial Web
+                </h3>
+                <p class="text-sm text-stark/70 leading-relaxed mt-3">
+                  Procedural geometry generation, physically based rendering (PBR) texture synthesis, post-processed cinema bloom, and scroll-choreographed camera cinematography in real time.
+                </p>
+              </div>
+              <!-- Custom SVG 3D Frustum & Vector Projection Diagram -->
+              <div class="sm:col-span-5 bg-obsidian/90 border border-stark/[0.1] p-3">
+                <svg viewBox="0 0 200 110" class="w-full h-24" fill="none">
+                  <polygon points="35,55 75,32 75,78" stroke="#FF1E38" stroke-width="1.4" />
+                  <rect x="115" y="22" width="58" height="66" stroke="#FAFAFA" stroke-width="1.2" />
+                  <line x1="75" y1="32" x2="115" y2="22" stroke="#FAFAFA" stroke-opacity="0.45" stroke-dasharray="3 2" />
+                  <line x1="75" y1="78" x2="115" y2="88" stroke="#FAFAFA" stroke-opacity="0.45" stroke-dasharray="3 2" />
+                  <polygon points="144,34 156,55 144,76 132,55" stroke="#FF1E38" stroke-width="1.4" />
+                  <circle cx="35" cy="55" r="2.5" fill="#FF1E38" />
+                  <text x="14" y="14" fill="#8E929B" font-family="monospace" font-size="8">VIEW FRUSTUM // PBR</text>
+                </svg>
+              </div>
+            </div>
+          </article>
+
+          <!-- Pillar III -->
+          <article class="monograph-plate reg-marks p-6 sm:p-8 reveal-block" style="transition-delay: 240ms;">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-stark/[0.1] font-mono text-[10px] tracking-[0.24em]">
+              <span class="text-crimsonBright uppercase">PILLAR III // HUMAN INTERFACE</span>
+              <span class="text-ash">SWISS GRID &bull; ACCESSIBILITY</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center mt-6">
+              <div class="sm:col-span-7">
+                <h3 class="font-cinzel font-bold text-xl sm:text-2xl text-stark">
+                  Minimalist UI/UX Systems
+                </h3>
+                <p class="text-sm text-stark/70 leading-relaxed mt-3">
+                  High-contrast editorial design systems, accessible healthcare workflows, typographic hierarchy, and tactile micro-interactions crafted with Swiss-Japanese rigor.
+                </p>
+              </div>
+              <!-- Custom SVG Golden Ratio & Modular Grid Schematic -->
+              <div class="sm:col-span-5 bg-obsidian/90 border border-stark/[0.1] p-3">
+                <svg viewBox="0 0 200 110" class="w-full h-24" fill="none">
+                  <rect x="24" y="20" width="152" height="72" stroke="#FAFAFA" stroke-width="1.2" />
+                  <line x1="118" y1="20" x2="118" y2="92" stroke="#FF1E38" stroke-width="1.3" />
+                  <line x1="118" y1="64" x2="176" y2="64" stroke="#FAFAFA" stroke-opacity="0.6" />
+                  <path d="M 118 92 A 72 72 0 0 1 46 20" stroke="#FF1E38" stroke-width="1.2" stroke-dasharray="3 2" />
+                  <circle cx="118" cy="64" r="2.5" fill="#FF1E38" />
+                  <text x="14" y="14" fill="#8E929B" font-family="monospace" font-size="8">PHI 1.618 // GRID MATRIX</text>
+                </svg>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         CHAPTER III: FORGED ARTIFACTS / 技 (45% — 72% SCROLL)
+         Full-Detail Static Architectural Exhibition Plates (Zero Modals/Forms)
+    ==================================================================== -->
+    <section id="ch-artifacts" class="min-h-screen py-28 sm:py-36 px-5 sm:px-10 lg:px-16 max-w-7xl mx-auto">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-stark/[0.14] pb-8 mb-14 reveal-block">
+        <div>
+          <div class="flex items-center gap-3 font-mono text-[11px] tracking-[0.28em] text-crimsonBright uppercase mb-3">
+            <span>02 / IV</span>
+            <span class="w-8 h-[1px] bg-crimsonBright"></span>
+            <span>FORGED ARTIFACTS // 技</span>
+          </div>
+          <h2 class="font-cinzel font-bold text-3xl sm:text-5xl tracking-tight text-stark">
+            Selected Works &amp; Systems
+          </h2>
+        </div>
+        <p class="font-editorial italic text-xl text-stark/70 max-w-md">
+          Complete architectural exhibition plates—engineered for tactile clarity, acoustic depth, and real-time precision.
+        </p>
+      </div>
+
+      <!-- 4 Full-Detail Static Exhibition Plates -->
+      <div class="space-y-8">
+
+        <!-- ARTIFACT 01: RESONANT -->
+        <article class="monograph-plate reg-marks p-7 sm:p-10 reveal-block">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div class="lg:col-span-5">
+              <div class="w-full h-56 sm:h-64 bg-obsidian/95 border border-stark/[0.12] p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="flex justify-between font-mono text-[9px] tracking-[0.22em] text-ash">
+                  <span>FIG 01.A // ECHOLOCATION TOPOLOGY</span>
+                  <span class="text-crimsonBright">432 HZ &mdash; 8 KHZ</span>
+                </div>
+                <!-- Subterranean Acoustic Cavern & Sonar Wavefront SVG -->
+                <svg viewBox="0 0 340 150" class="w-full h-36" fill="none">
+                  <!-- Cavern Strata Contours -->
+                  <path d="M 10 30 Q 95 55, 170 25 T 330 35" stroke="#FAFAFA" stroke-opacity="0.25" stroke-width="1" />
+                  <path d="M 10 125 Q 110 95, 185 130 T 330 115" stroke="#FAFAFA" stroke-opacity="0.35" stroke-width="1.2" />
+                  <!-- Concentric Acoustic Pulse Rings -->
+                  <circle cx="95" cy="78" r="18" stroke="#FF1E38" stroke-width="1.6" />
+                  <circle cx="95" cy="78" r="38" stroke="#FF1E38" stroke-opacity="0.7" stroke-width="1.2" stroke-dasharray="5 3" />
+                  <circle cx="95" cy="78" r="62" stroke="#FAFAFA" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3 4" />
+                  <circle cx="95" cy="78" r="88" stroke="#FF1E38" stroke-opacity="0.25" stroke-width="1" />
+                  <!-- Reflected Acoustic Vector Rays -->
+                  <line x1="95" y1="78" x2="245" y2="42" stroke="#FF1E38" stroke-width="1.1" />
+                  <line x1="245" y1="42" x2="310" y2="85" stroke="#FAFAFA" stroke-opacity="0.6" stroke-dasharray="2 2" />
+                  <circle cx="95" cy="78" r="3.5" fill="#FAFAFA" />
+                  <circle cx="245" cy="42" r="3" fill="#FF1E38" />
+                </svg>
+                <div class="flex justify-between font-mono text-[9px] tracking-[0.2em] text-stark/60 border-t border-stark/[0.08] pt-2">
+                  <span>SONAR RAYCAST RENDERING</span>
+                  <span>ATMOSPHERIC KEY ART</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tracking-[0.24em]">
+                <span class="text-crimsonBright font-semibold">01 // RESONANT</span>
+                <span class="text-ash">WORLDBUILDING &amp; ACOUSTIC GAME ART &bull; 2025</span>
+              </div>
+
+              <h3 class="font-cinzel font-bold text-2xl sm:text-3xl text-stark">
+                Subterranean Acoustic Adventure Worldbuilding &amp; Key Art
+              </h3>
+
+              <p class="text-sm sm:text-base text-stark/75 leading-relaxed">
+                A visual-first interactive worldbuilding monograph centered on subterranean navigation through sound propagation. Designed monochromatic cavern architectures where acoustic pulse waves illuminate geological reliefs in razor-sharp crimson and stark white contrast.
+              </p>
+
+              <!-- Static Specification Columns -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-stark/[0.1] font-mono text-[10px]">
+                <div>
+                  <span class="text-ash block mb-1">ARCHITECTURE</span>
+                  <span class="text-stark">Acoustic Ray-Pulse UI &amp; Environmental Storytelling</span>
+                </div>
+                <div>
+                  <span class="text-ash block mb-1">VISUAL DIRECTION</span>
+                  <span class="text-stark">Chiaroscuro Obsidian &amp; Crimson Sonar Key Art</span>
+                </div>
+                <div>
+                  <span class="text-ash block mb-1">ARTIFACT DELIVERABLE</span>
+                  <span class="text-crimsonBright">Interactive World Bible &amp; Concept Plates</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- ARTIFACT 02: VEYA -->
+        <article class="monograph-plate reg-marks p-7 sm:p-10 reveal-block" style="transition-delay: 80ms;">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div class="lg:col-span-5">
+              <div class="w-full h-56 sm:h-64 bg-obsidian/95 border border-stark/[0.12] p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="flex justify-between font-mono text-[9px] tracking-[0.22em] text-ash">
+                  <span>FIG 02.A // CAREGIVER TELEMETRY</span>
+                  <span class="text-crimsonBright">WCAG AAA CONTRAST</span>
+                </div>
+                <!-- Biometric Vital Waveform & Caregiver Interface Blueprint SVG -->
+                <svg viewBox="0 0 340 150" class="w-full h-36" fill="none">
+                  <!-- UI Frame Grid -->
+                  <rect x="18" y="16" width="304" height="118" stroke="#FAFAFA" stroke-opacity="0.22" stroke-width="1" />
+                  <line x1="118" y1="16" x2="118" y2="134" stroke="#FAFAFA" stroke-opacity="0.2" />
+                  <!-- ECG / Vital Pulse Trace -->
+                  <path d="M 134 76 H 168 L 178 44 L 190 108 L 202 32 L 214 92 L 224 76 H 306" stroke="#FF1E38" stroke-width="1.8" />
+                  <!-- Accessible Tactile Nodes -->
+                  <rect x="32" y="32" width="72" height="18" stroke="#FAFAFA" stroke-width="1.1" />
+                  <rect x="32" y="62" width="72" height="18" stroke="#FF1E38" stroke-width="1.2" fill="rgba(217,4,41,0.12)" />
+                  <rect x="32" y="92" width="72" height="18" stroke="#FAFAFA" stroke-opacity="0.5" stroke-width="1" />
+                  <circle cx="202" cy="32" r="3" fill="#FAFAFA" />
+                </svg>
+                <div class="flex justify-between font-mono text-[9px] tracking-[0.2em] text-stark/60 border-t border-stark/[0.08] pt-2">
+                  <span>ZERO-COGNITIVE-LOAD UX</span>
+                  <span>CLINICAL SYSTEM DESIGN</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tracking-[0.24em]">
+                <span class="text-crimsonBright font-semibold">02 // VEYA</span>
+                <span class="text-ash">ACCESSIBLE HEALTHCARE &amp; CAREGIVER INTERFACE &bull; 2025</span>
+              </div>
+
+              <h3 class="font-cinzel font-bold text-2xl sm:text-3xl text-stark">
+                Accessible Healthcare System &amp; Caregiver Interface
+              </h3>
+
+              <p class="text-sm sm:text-base text-stark/75 leading-relaxed">
+                A comprehensive human-centered healthcare platform engineered for elderly patients and primary caregivers. Eliminates visual clutter through high-legibility typography, deterministic medication schedules, and one-glance biometric status indicators.
+              </p>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-stark/[0.1] font-mono text-[10px]">
+                <div>
+                  <span class="text-ash block mb-1">ARCHITECTURE</span>
+                  <span class="text-stark">Dual-Role Patient &amp; Caregiver Sync Flows</span>
+                </div>
+                <div>
+                  <span class="text-ash block mb-1">ACCESSIBILITY</span>
+                  <span class="text-stark">7:1+ Contrast Ratio &amp; Tactile Hit-Targets</span>
+                </div>
+                <div>
+                  <span class="text-ash block mb-1">ARTIFACT DELIVERABLE</span>
+                  <span class="text-crimsonBright">End-to-End Design System &amp; UI Blueprint</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- ARTIFACT 03: AUTONOMOUS LINE-FOLLOWER -->
+        <article class="monograph-plate reg-marks p-7 sm:p-10 reveal-block" style="transition-delay: 140ms;">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div class="lg:col-span-5">
+              <div class="w-full h-56 sm:h-64 bg-obsidian/95 border border-stark/[0.12] p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="flex justify-between font-mono text-[9px] tracking-[0.22em] text-ash">
+                  <span>FIG 03.A // ANALOG PID &amp; IR ARRAY</span>
+                  <span class="text-crimsonBright">LM358 COMPARATOR</span>
+                </div>
+                <!-- Analog Op-Amp Comparator & Differential Motor Drive Schematic SVG -->
+                <svg viewBox="0 0 340 150" class="w-full h-36" fill="none">
+                  <!-- Optical Track Path -->
+                  <path d="M 24 126 C 95 126, 125 32, 205 32 C 265 32, 285 95, 318 95" stroke="#FAFAFA" stroke-opacity="0.22" stroke-width="6" />
+                  <path d="M 24 126 C 95 126, 125 32, 205 32 C 265 32, 285 95, 318 95" stroke="#FF1E38" stroke-width="1.2" stroke-dasharray="4 3" />
+                  <!-- IR Photodiode Sensor Array -->
+                  <rect x="136" y="46" width="54" height="22" stroke="#FAFAFA" stroke-width="1.2" fill="#060608" />
+                  <circle cx="148" cy="57" r="3" fill="#FF1E38" />
+                  <circle cx="163" cy="57" r="3" fill="#FAFAFA" />
+                  <circle cx="178" cy="57" r="3" fill="#FF1E38" />
+                  <!-- Comparator & H-Bridge Block -->
+                  <polygon points="212,66 212,114 262,90" stroke="#FF1E38" stroke-width="1.5" />
+                  <line x1="178" y1="68" x2="212" y2="80" stroke="#FAFAFA" stroke-width="1.1" />
+                  <line x1="262" y1="90" x2="302" y2="90" stroke="#FAFAFA" stroke-width="1.2" />
+                  <circle cx="302" cy="90" r="9" stroke="#FAFAFA" stroke-width="1.2" />
+                  <text x="299" y="93" fill="#FF1E38" font-family="monospace" font-size="9">M</text>
+                </svg>
+                <div class="flex justify-between font-mono text-[9px] tracking-[0.2em] text-stark/60 border-t border-stark/[0.08] pt-2">
+                  <span>PURE ANALOG FEEDBACK LOOP</span>
+                  <span>ZERO-MCU LATENCY</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tracking-[0.24em]">
+                <span class="text-crimsonBright font-semibold">03 // AUTONOMOUS LINE-FOLLOWER</span>
+                <span class="text-ash">ANALOG OP-AMP &amp; OPTICAL SENSOR ARCHITECTURE &bull; 2024</span>
+              </div>
+
+              <h3 class="font-cinzel font-bold text-2xl sm:text-3xl text-stark">
+                Autonomous Line-Follower — Analog Op-Amp &amp; Optical Array
+              </h3>
+
+              <p class="text-sm sm:text-base text-stark/75 leading-relaxed">
+                A high-speed autonomous robotic chassis driven purely by discrete analog electronics without microcontroller firmware overhead. Utilizes calibrated infrared emitter-phototransistor pairs feeding dual operational-amplifier voltage comparators for instantaneous differential motor steering.
+              </p>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-stark/[0.1] font-mono text-[10px]">
+                <div>
+                  <span class="text-ash block mb-1">SENSING STAGE</span>
+                  <span class="text-stark">Matched IR Reflective Photodiode Bridge</span>
+                </div>
+                <div>
+                  <span class="text-ash block mb-1">CONTROL LOGIC</span>
+                  <span class="text-stark">LM358 Dual Op-Amp Hysteresis Comparators</span>
+                </div>
+                <div>
+                  <span class="text-ash block mb-1">ARTIFACT DELIVERABLE</span>
+                  <span class="text-crimsonBright">Hardware Prototype &amp; Analog Schematic</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- ARTIFACT 04: SHINOBI 3D -->
+        <article class="monograph-plate reg-marks p-7 sm:p-10 reveal-block" style="transition-delay: 200ms;">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div class="lg:col-span-5">
+              <div class="w-full h-56 sm:h-64 bg-obsidian/95 border border-stark/[0.12] p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="flex justify-between font-mono text-[9px] tracking-[0.22em] text-ash">
+                  <span>FIG 04.A // SHINOGI-ZUKURI MESH</span>
+                  <span class="text-crimsonBright">THREE.JS + BLOOM</span>
+                </div>
+                <!-- Katana Cross-Section & Sori Curvature Vector Blueprint SVG -->
+                <svg viewBox="0 0 340 150" class="w-full h-36" fill="none">
+                  <!-- Blade Sori Profile -->
+                  <path d="M 28 96 Q 175 68, 312 42 L 296 62 Q 175 88, 28 112 Z" stroke="#FAFAFA" stroke-width="1.3" />
+                  <!-- Hamon Temper Line -->
+                  <path d="M 32 106 Q 105 94, 175 82 T 302 56" stroke="#FF1E38" stroke-width="1.5" />
+                  <!-- Sukashi Tsuba Cross Section -->
+                  <ellipse cx="78" cy="100" rx="8" ry="26" stroke="#FF1E38" stroke-width="1.6" />
+                  <!-- Diamond Hexagonal Blade Section Inset -->
+                  <polygon points="265,92 280,104 280,124 265,138 250,124 250,104" stroke="#FAFAFA" stroke-width="1.2" />
+                  <line x1="250" y1="114" x2="280" y2="114" stroke="#FF1E38" stroke-width="1" />
+                  <text x="234" y="85" fill="#8E929B" font-family="monospace" font-size="8">SECT A-A</text>
+                </svg>
+                <div class="flex justify-between font-mono text-[9px] tracking-[0.2em] text-stark/60 border-t border-stark/[0.08] pt-2">
+                  <span>CANVAS PBR TEXTURE SYNTHESIS</span>
+                  <span>60 FPS CHOREOGRAPHY</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tracking-[0.24em]">
+                <span class="text-crimsonBright font-semibold">04 // SHINOBI 3D</span>
+                <span class="text-ash">PROCEDURAL WEBGL CRAFTSMANSHIP &bull; 2026</span>
+              </div>
+
+              <h3 class="font-cinzel font-bold text-2xl sm:text-3xl text-stark">
+                Shinobi 3D — Procedural WebGL &amp; Post-Processed Monograph
+              </h3>
+
+              <p class="text-sm sm:text-base text-stark/75 leading-relaxed">
+                Zero external 3D asset dependencies—every geometry, folded Damascus steel ripple, silk tsuka-ito weave, urushi lacquer scabbard, shuriken bevel, and Torii silhouette is mathematically synthesized in JavaScript and rendered through an ACES Filmic UnrealBloom pipeline.
+              </p>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-stark/[0.1] font-mono text-[10px]">
+                <div>
+                  <span class="text-ash block mb-1">GEOMETRY ENGINE</span>
+                  <span class="text-stark">Custom Indexed BufferGeometry &amp; Extrusions</span>
+                </div>
+                <div>
+                  <span class="text-ash block mb-1">OPTICS &amp; SHADERS</span>
+                  <span class="text-stark">EffectComposer + UnrealBloomPass + PMREM</span>
+                </div>
+                <div>
+                  <span class="text-ash block mb-1">ARTIFACT DELIVERABLE</span>
+                  <span class="text-crimsonBright">Self-Contained 3D Editorial Experience</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         CHAPTER IV: PHILOSOPHY & FOUNDATION / 静寂 (72% — 88% SCROLL)
+         Swiss-Japanese Typographic Columns & Academic Foundation
+    ==================================================================== -->
+    <section id="ch-philosophy" class="min-h-screen py-28 sm:py-36 px-5 sm:px-10 lg:px-16 max-w-7xl mx-auto flex flex-col justify-center">
+      <div class="border-b border-stark/[0.14] pb-8 mb-14 reveal-block">
+        <div class="flex items-center gap-3 font-mono text-[11px] tracking-[0.28em] text-crimsonBright uppercase mb-3">
+          <span>03 / IV</span>
+          <span class="w-8 h-[1px] bg-crimsonBright"></span>
+          <span>PHILOSOPHY &amp; FOUNDATION // 静寂</span>
+        </div>
+        <h2 class="font-cinzel font-bold text-3xl sm:text-5xl tracking-tight text-stark max-w-3xl">
+          Stillness Beneath Complexity.
+        </h2>
+      </div>
+
+      <!-- Asymmetric Swiss-Japanese Editorial Columns -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 mb-14">
+        <div class="lg:col-span-6 space-y-5 reveal-block">
+          <p class="font-editorial text-2xl sm:text-3xl text-stark leading-snug">
+            True mastery in both electronics engineering and spatial design lies in hiding immense architectural rigor behind an effortless, calm surface.
+          </p>
+          <p class="text-sm sm:text-base text-ash leading-relaxed">
+            Currently pursuing a Bachelor of Technology in <span class="text-stark font-medium">Electronics &amp; Communication Engineering</span> at <span class="text-stark font-medium">SRM Institute of Science and Technology, Tiruchirappalli</span>, my work bridges physical circuit theory with digital visual culture.
+          </p>
+        </div>
+
+        <div class="lg:col-span-6 reveal-block" style="transition-delay: 100ms;">
+          <div class="monograph-plate reg-marks p-6 sm:p-8 space-y-4">
+            <div class="flex items-center justify-between font-mono text-[10px] tracking-[0.24em] text-crimsonBright">
+              <span>ACADEMIC CREDENTIAL</span>
+              <span>2024 &mdash; 2028</span>
+            </div>
+            <h3 class="font-cinzel font-bold text-xl text-stark">
+              SRM Institute of Science and Technology
+            </h3>
+            <p class="font-mono text-xs text-stark/80 tracking-wider">
+              TIRUCHIRAPPALLI, TAMIL NADU &bull; B.TECH ELECTRONICS &amp; COMMUNICATION ENGINEERING
+            </p>
+            <div class="h-[1px] bg-stark/[0.1]"></div>
+            <p class="text-xs sm:text-sm text-ash leading-relaxed">
+              Focused on Semiconductor Device Physics, Analog &amp; Digital Signal Processing, Electronic Instrumentation, Engineering Graphics &amp; CAD, and Human-Computer Interaction.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4-Column Swiss-Japanese Technical Mastery Matrix -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-l border-stark/[0.14] reveal-block" style="transition-delay: 160ms;">
+        <div class="p-6 sm:p-7 border-r border-b border-stark/[0.14] bg-obsidian/65 backdrop-blur-md">
+          <span class="font-mono text-[10px] tracking-[0.25em] text-crimsonBright block mb-3">01 // ELECTRONICS</span>
+          <h4 class="font-cinzel font-bold text-lg text-stark mb-3">Circuits &amp; Signals</h4>
+          <ul class="space-y-2 font-mono text-[11px] text-stark/75">
+            <li>&mdash; Analog Op-Amp Design</li>
+            <li>&mdash; Semiconductor Physics</li>
+            <li>&mdash; Optical &amp; IR Sensors</li>
+            <li>&mdash; Oscilloscope Diagnostics</li>
+          </ul>
+        </div>
+
+        <div class="p-6 sm:p-7 border-r border-b border-stark/[0.14] bg-obsidian/65 backdrop-blur-md">
+          <span class="font-mono text-[10px] tracking-[0.25em] text-crimsonBright block mb-3">02 // SPATIAL 3D</span>
+          <h4 class="font-cinzel font-bold text-lg text-stark mb-3">WebGL &amp; CAD</h4>
+          <ul class="space-y-2 font-mono text-[11px] text-stark/75">
+            <li>&mdash; Three.js &amp; GLSL Shaders</li>
+            <li>&mdash; Procedural PBR Materials</li>
+            <li>&mdash; Parametric 3D CAD</li>
+            <li>&mdash; Orthographic Blueprints</li>
+          </ul>
+        </div>
+
+        <div class="p-6 sm:p-7 border-r border-b border-stark/[0.14] bg-obsidian/65 backdrop-blur-md">
+          <span class="font-mono text-[10px] tracking-[0.25em] text-crimsonBright block mb-3">03 // INTERFACE</span>
+          <h4 class="font-cinzel font-bold text-lg text-stark mb-3">UI/UX Architecture</h4>
+          <ul class="space-y-2 font-mono text-[11px] text-stark/75">
+            <li>&mdash; Editorial Design Systems</li>
+            <li>&mdash; Accessible Healthcare UX</li>
+            <li>&mdash; Motion Choreography</li>
+            <li>&mdash; Swiss Grid Typography</li>
+          </ul>
+        </div>
+
+        <div class="p-6 sm:p-7 border-r border-b border-stark/[0.14] bg-obsidian/65 backdrop-blur-md">
+          <span class="font-mono text-[10px] tracking-[0.25em] text-crimsonBright block mb-3">04 // COMPUTATION</span>
+          <h4 class="font-cinzel font-bold text-lg text-stark mb-3">Software &amp; Vision</h4>
+          <ul class="space-y-2 font-mono text-[11px] text-stark/75">
+            <li>&mdash; Python &amp; OpenCV Vision</li>
+            <li>&mdash; Modern ES6+ / WebGL</li>
+            <li>&mdash; Embedded C &amp; Logic</li>
+            <li>&mdash; Technical Documentation</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         CHAPTER V: COLOPHON & DIRECT DISPATCH / 結び (88% — 100% SCROLL)
+         Purely Static Luxury Closing Monument (Zero Input Boxes / Zero Forms)
+    ==================================================================== -->
+    <footer id="ch-colophon" class="min-h-screen pt-28 pb-12 px-5 sm:px-10 lg:px-16 max-w-7xl mx-auto flex flex-col justify-between">
+      <div class="my-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-end">
+        <!-- Left Monumental Closing Statement -->
+        <div class="lg:col-span-7 space-y-6 reveal-block">
+          <div class="flex items-center gap-3 font-mono text-[11px] tracking-[0.28em] text-crimsonBright uppercase">
+            <span>04 / IV</span>
+            <span class="w-8 h-[1px] bg-crimsonBright"></span>
+            <span>COLOPHON &amp; DIRECT DISPATCH // 結び</span>
+          </div>
+
+          <h2 class="font-cinzel font-black text-4xl sm:text-6xl lg:text-[4.4rem] leading-[0.98] tracking-tight text-stark uppercase">
+            Open For<br />
+            <span class="text-crimsonBright">Dialogue.</span>
+          </h2>
+
+          <p class="font-editorial italic text-xl sm:text-2xl text-stark/75 max-w-xl leading-relaxed">
+            Available for hardware-software research collaborations, interactive 3D web commissions, and product design residencies.
+          </p>
+
+          <!-- Static Direct Mailto Monument Link -->
+          <div class="pt-3">
+            <a href="mailto:joabbsimson@gmail.com" class="interactive-link inline-flex items-center gap-4 px-7 py-4 border border-crimsonBright bg-crimson/10 hover:bg-crimsonBright text-stark font-mono text-xs sm:text-sm uppercase tracking-[0.22em] transition-colors">
+              <span>joabbsimson@gmail.com</span>
+              <span>&#8599;</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Right Static Architectural Coordinates Directory -->
+        <div class="lg:col-span-5 reveal-block" style="transition-delay: 120ms;">
+          <div class="monograph-plate reg-marks p-7 sm:p-8 space-y-6">
+            <div class="flex items-center justify-between border-b border-stark/[0.12] pb-4 font-mono text-[10px] tracking-[0.24em]">
+              <span class="text-crimsonBright">COORDINATES &amp; ARCHIVE</span>
+              <span class="text-ash">STATIC RECORD</span>
+            </div>
+
+            <dl class="space-y-4 font-mono text-xs">
+              <div class="flex flex-col sm:flex-row sm:justify-between gap-1 pb-3 border-b border-stark/[0.08]">
+                <dt class="text-ash tracking-widest text-[10px]">DIRECT DISPATCH</dt>
+                <dd>
+                  <a href="mailto:joabbsimson2025@gmail.com" class="interactive-link text-stark hover:text-crimsonBright transition-colors">
+                    joabbsimson2025@gmail.com
+                  </a>
+                </dd>
+              </div>
+
+              <div class="flex flex-col sm:flex-row sm:justify-between gap-1 pb-3 border-b border-stark/[0.08]">
+                <dt class="text-ash tracking-widest text-[10px]">LOCATION</dt>
+                <dd class="text-stark">Tiruchirappalli, Tamil Nadu, IN</dd>
+              </div>
+
+              <div class="flex flex-col sm:flex-row sm:justify-between gap-1 pb-3 border-b border-stark/[0.08]">
+                <dt class="text-ash tracking-widest text-[10px]">AFFILIATION</dt>
+                <dd class="text-stark">SRM IST Trichy &mdash; ECE</dd>
+              </div>
+
+              <div class="flex flex-col sm:flex-row sm:justify-between gap-1">
+                <dt class="text-ash tracking-widest text-[10px]">CHANNELS</dt>
+                <dd class="flex items-center gap-4 text-stark">
+                  <a href="https://github.com" target="_blank" rel="noopener noreferrer" class="interactive-link hover:text-crimsonBright transition-colors">GITHUB &#8599;</a>
+                  <span class="text-stark/25">/</span>
+                  <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" class="interactive-link hover:text-crimsonBright transition-colors">LINKEDIN &#8599;</a>
+                  <span class="text-stark/25">/</span>
+                  <a href="https://behance.net" target="_blank" rel="noopener noreferrer" class="interactive-link hover:text-crimsonBright transition-colors">BEHANCE &#8599;</a>
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      <!-- Monograph Colophon Footer Bar -->
+      <div class="mt-20 pt-6 border-t border-stark/[0.12] flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-[10px] tracking-[0.22em] text-ash uppercase">
+        <div>&copy; 2026 A JOABB SIMSON &mdash; ALL RIGHTS RESERVED</div>
+        <div class="text-center sm:text-right">TYPESET IN CINZEL, CORMORANT &amp; SPACE GROTESK &bull; PROCEDURAL WEBGL</div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- =====================================================================
+       PROCEDURAL THREE.JS SHINOBI ENGINE + UNREAL BLOOM POST-PROCESSING
+       Zero External 3D Models — 100% Mathematical Geometry & Canvas PBR Maps
+  ====================================================================== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // 1. CUSTOM BLADE RETICLE CURSOR & SCROLL REVEAL OBSERVER
+    // -----------------------------------------------------------------------
+    (function initEditorialInteractions() {
+      const cursor = document.getElementById('blade-cursor');
+      if (cursor && window.matchMedia('(pointer: fine)').matches) {
+        let cx = -100, cy = -100, tx = -100, ty = -100;
+        window.addEventListener('mousemove', (e) => {
+          tx = e.clientX - cursor.offsetWidth / 2;
+          ty = e.clientY - cursor.offsetHeight / 2;
+        }, { passive: true });
+
+        document.querySelectorAll('.interactive-link, .monograph-plate').forEach((el) => {
+          el.addEventListener('mouseenter', () => cursor.classList.add('is-hovering'));
+          el.addEventListener('mouseleave', () => cursor.classList.remove('is-hovering'));
+        });
+
+        function updateCursor() {
+          cx += (tx - cx) * 0.24;
+          cy += (ty - cy) * 0.24;
+          cursor.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
+          requestAnimationFrame(updateCursor);
+        }
+        requestAnimationFrame(updateCursor);
+      }
+
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) entry.target.classList.add('is-visible');
+          });
+        },
+        { threshold: 0.12 }
+      );
+      document.querySelectorAll('.reveal-block').forEach((el) => observer.observe(el));
+    })();
+
+    // -----------------------------------------------------------------------
+    // 2. PROCEDURAL HIGH-RESOLUTION PBR TEXTURE SYNTHESIS (HTML5 CANVAS)
+    // -----------------------------------------------------------------------
+    function createDamascusTextures() {
+      const width = 1024;
+      const height = 256;
+
+      const albedoCanvas = document.createElement('canvas');
+      albedoCanvas.width = width;
+      albedoCanvas.height = height;
+      const ctx = albedoCanvas.getContext('2d');
+
+      const roughCanvas = document.createElement('canvas');
+      roughCanvas.width = width;
+      roughCanvas.height = height;
+      const rCtx = roughCanvas.getContext('2d');
+
+      // Base Tamahagane steel tonal gradient
+      const baseGrad = ctx.createLinearGradient(0, 0, 0, height);
+      baseGrad.addColorStop(0.0, '#68707c');
+      baseGrad.addColorStop(0.56, '#bcc5d1');
+      baseGrad.addColorStop(0.73, '#fafafa');
+      baseGrad.addColorStop(1.0, '#ffffff');
+      ctx.fillStyle = baseGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Folded Damascus steel ripples
+      for (let y = 0; y < height * 0.72; y += 3) {
+        ctx.beginPath();
+        ctx.strokeStyle = y % 6 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(15,18,24,0.22)';
+        ctx.lineWidth = 1.15;
+        for (let x = 0; x <= width; x += 14) {
+          const wave =
+            Math.sin(x * 0.026 + y * 0.19) * 3.1 +
+            Math.cos(x * 0.062 - y * 0.09) * 1.7;
+          if (x === 0) ctx.moveTo(x, y + wave);
+          else ctx.lineTo(x, y + wave);
+        }
+        ctx.stroke();
+      }
+
+      // Gunome-Midare crystalline Hamon temper edge
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, height);
+      for (let x = 0; x <= width; x += 8) {
+        const hamonY =
+          height * 0.70 +
+          Math.sin(x * 0.034) * 11 +
+          Math.sin(x * 0.098) * 5 +
+          Math.cos(x * 0.015) * 6;
+        ctx.lineTo(x, hamonY);
+      }
+      ctx.lineTo(width, height);
+      ctx.closePath();
+      const hamonGrad = ctx.createLinearGradient(0, height * 0.64, 0, height);
+      hamonGrad.addColorStop(0, 'rgba(250, 250, 250, 0.94)');
+      hamonGrad.addColorStop(0.3, 'rgba(238, 243, 248, 0.78)');
+      hamonGrad.addColorStop(1, 'rgba(255, 255, 255, 0.99)');
+      ctx.fillStyle = hamonGrad;
+      ctx.fill();
+      ctx.restore();
+
+      // Mirror-honed edge vs satin spine roughness map
+      const rGrad = rCtx.createLinearGradient(0, 0, 0, height);
+      rGrad.addColorStop(0.0, '#444444');
+      rGrad.addColorStop(0.65, '#262626');
+      rGrad.addColorStop(0.74, '#101010');
+      rGrad.addColorStop(1.0, '#080808');
+      rCtx.fillStyle = rGrad;
+      rCtx.fillRect(0, 0, width, height);
+
+      const map = new THREE.CanvasTexture(albedoCanvas);
+      map.wrapS = THREE.RepeatWrapping;
+      map.wrapT = THREE.ClampToEdgeWrapping;
+      map.anisotropy = 8;
+
+      const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+      roughnessMap.wrapS = THREE.RepeatWrapping;
+      roughnessMap.wrapT = THREE.ClampToEdgeWrapping;
+
+      return { map, roughnessMap };
+    }
+
+    function createTsukaItoTextures() {
+      const size = 512;
+      const colorCanvas = document.createElement('canvas');
+      colorCanvas.width = size;
+      colorCanvas.height = size;
+      const ctx = colorCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = size;
+      bumpCanvas.height = size;
+      const bCtx = bumpCanvas.getContext('2d');
+
+      // Crimson Samegawa (ray-skin) base
+      ctx.fillStyle = '#8f041d';
+      ctx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#222222';
+      bCtx.fillRect(0, 0, size, size);
+
+      for (let i = 0; i < 950; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const r = 2 + Math.random() * 3.4;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = i % 3 === 0 ? '#d90429' : '#590211';
+        ctx.fill();
+
+        bCtx.beginPath();
+        bCtx.arc(x, y, r, 0, Math.PI * 2);
+        bCtx.fillStyle = '#787878';
+        bCtx.fill();
+      }
+
+      // Criss-crossing Obsidian Silk Tsuka-Ito wrap
+      const step = 64;
+      ctx.lineWidth = 24;
+      bCtx.lineWidth = 24;
+
+      for (let offset = -size; offset < size * 2; offset += step) {
+        ctx.strokeStyle = '#08080b';
+        ctx.beginPath();
+        ctx.moveTo(offset, 0);
+        ctx.lineTo(offset + size, size);
+        ctx.stroke();
+
+        bCtx.strokeStyle = '#e5e5e5';
+        bCtx.beginPath();
+        bCtx.moveTo(offset, 0);
+        bCtx.lineTo(offset + size, size);
+        bCtx.stroke();
+
+        ctx.strokeStyle = '#101015';
+        ctx.beginPath();
+        ctx.moveTo(offset + size, 0);
+        ctx.lineTo(offset, size);
+        ctx.stroke();
+
+        bCtx.strokeStyle = '#ffffff';
+        bCtx.beginPath();
+        bCtx.moveTo(offset + size, 0);
+        bCtx.lineTo(offset, size);
+        bCtx.stroke();
+      }
+
+      const map = new THREE.CanvasTexture(colorCanvas);
+      map.wrapS = THREE.RepeatWrapping;
+      map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(4, 1);
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = THREE.RepeatWrapping;
+      bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(4, 1);
+
+      return { map, bumpMap };
+    }
+
+    function createSayaLacquerTexture() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, '#060608');
+      grad.addColorStop(0.5, '#14060a');
+      grad.addColorStop(1, '#060608');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      for (let i = 0; i < 650; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const w = 1 + Math.random() * 2.2;
+        ctx.fillStyle = i % 4 === 0 ? 'rgba(217, 4, 41, 0.36)' : 'rgba(250, 250, 250, 0.04)';
+        ctx.fillRect(x, y, w, w);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createStudioEnvMap(renderer) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0x060608);
+
+      const topStrip = new THREE.Mesh(
+        new THREE.PlaneGeometry(26, 2.8),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+      );
+      topStrip.position.set(0, 10, 4);
+      topStrip.rotation.x = Math.PI / 2.4;
+      envScene.add(topStrip);
+
+      const crimsonPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(18, 12),
+        new THREE.MeshBasicMaterial({ color: 0xff1e38, side: THREE.DoubleSide })
+      );
+      crimsonPanel.position.set(-10, 2, -6);
+      crimsonPanel.rotation.y = Math.PI / 3;
+      envScene.add(crimsonPanel);
+
+      const rimPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(18, 10),
+        new THREE.MeshBasicMaterial({ color: 0xe2e8f0, side: THREE.DoubleSide })
+      );
+      rimPanel.position.set(11, -3, 5);
+      rimPanel.rotation.y = -Math.PI / 2.5;
+      envScene.add(rimPanel);
+
+      const envRT = pmrem.fromScene(envScene, 0.03);
+      pmrem.dispose();
+      return envRT.texture;
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. CUSTOM PROCEDURAL SHINOBI WEAPONRY & DOJO ARCHITECTURE
+    // -----------------------------------------------------------------------
+    function buildKatanaAssembly(damascusTex, tsukaTex, envMap) {
+      const katana = new THREE.Group();
+
+      // A. Curved Shinogi-Zukuri Blade with Beveled Kissaki Tip
+      const bladeLength = 5.45;
+      const segments = 96;
+      const curveAmount = 0.24;
+
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+
+      for (let i = 0; i <= segments; i++) {
+        const t = i / segments;
+        const x = t * bladeLength;
+        const soriY = Math.sin(t * Math.PI) * curveAmount - t * 0.05;
+
+        let widthScale = 1.0 - Math.pow(t, 2.4) * 0.35;
+        let thickScale = 1.0 - Math.pow(t, 1.8) * 0.55;
+
+        if (t > 0.93) {
+          const tipT = (t - 0.93) / 0.07;
+          widthScale *= Math.max(0.02, 1.0 - Math.pow(tipT, 1.15));
+          thickScale *= Math.max(0.02, 1.0 - tipT);
+        }
+
+        const halfWidth = 0.165 * widthScale;
+        const spineHalfThick = 0.034 * thickScale;
+        const ridgeHalfThick = 0.044 * thickScale;
+
+        const profile = [
+          [x, soriY + halfWidth, 0],
+          [x, soriY + halfWidth * 0.86, spineHalfThick],
+          [x, soriY + halfWidth * 0.15, ridgeHalfThick],
+          [x, soriY - halfWidth, 0],
+          [x, soriY + halfWidth * 0.15, -ridgeHalfThick],
+          [x, soriY + halfWidth * 0.86, -spineHalfThick]
+        ];
+
+        for (let p = 0; p < 6; p++) {
+          positions.push(profile[p][0], profile[p][1], profile[p][2]);
+          const vCoord = p === 3 ? 1.0 : p === 2 || p === 4 ? 0.58 : 0.08;
+          uvs.push(t * 2.5, vCoord);
+        }
+
+        if (i < segments) {
+          const rowA = i * 6;
+          const rowB = (i + 1) * 6;
+          for (let p = 0; p < 6; p++) {
+            const nextP = (p + 1) % 6;
+            indices.push(rowA + p, rowB + p, rowB + nextP);
+            indices.push(rowA + p, rowB + nextP, rowA + nextP);
+          }
+        }
+      }
+
+      const bladeGeo = new THREE.BufferGeometry();
+      bladeGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      bladeGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      bladeGeo.setIndex(indices);
+      bladeGeo.computeVertexNormals();
+
+      const bladeMat = new THREE.MeshStandardMaterial({
+        map: damascusTex.map,
+        roughnessMap: damascusTex.roughnessMap,
+        metalness: 0.96,
+        roughness: 0.2,
+        envMap: envMap,
+        envMapIntensity: 1.5
+      });
+
+      katana.add(new THREE.Mesh(bladeGeo, bladeMat));
+
+      // Glowing Crimson Hamon Edge Filament (triggers subtle UnrealBloom)
+      const edgePoints = [];
+      for (let i = 0; i <= 60; i++) {
+        const t = i / 60;
+        const x = t * bladeLength;
+        const soriY = Math.sin(t * Math.PI) * curveAmount - t * 0.05;
+        let widthScale = 1.0 - Math.pow(t, 2.4) * 0.35;
+        if (t > 0.93) {
+          const tipT = (t - 0.93) / 0.07;
+          widthScale *= Math.max(0.02, 1.0 - Math.pow(tipT, 1.15));
+        }
+        edgePoints.push(new THREE.Vector3(x, soriY - 0.165 * widthScale, 0));
+      }
+      const edgeCurve = new THREE.CatmullRomCurve3(edgePoints);
+      const edgeGlowGeo = new THREE.TubeGeometry(edgeCurve, 64, 0.0042, 6, false);
+      const edgeGlowMat = new THREE.MeshBasicMaterial({
+        color: 0xff1e38,
+        transparent: true,
+        opacity: 0.72
+      });
+      katana.add(new THREE.Mesh(edgeGlowGeo, edgeGlowMat));
+
+      // B. Habaki Brass Collar
+      const habakiShape = new THREE.Shape();
+      habakiShape.moveTo(0, 0.175);
+      habakiShape.lineTo(0.045, 0.14);
+      habakiShape.lineTo(0.052, 0.02);
+      habakiShape.lineTo(0, -0.175);
+      habakiShape.lineTo(-0.052, 0.02);
+      habakiShape.lineTo(-0.045, 0.14);
+      habakiShape.closePath();
+
+      const habakiGeo = new THREE.ExtrudeGeometry(habakiShape, {
+        depth: 0.22,
+        bevelEnabled: true,
+        bevelThickness: 0.01,
+        bevelSize: 0.008,
+        bevelSegments: 2
+      });
+      habakiGeo.rotateY(Math.PI / 2);
+      const habakiMat = new THREE.MeshStandardMaterial({
+        color: 0xd4a24c,
+        metalness: 0.92,
+        roughness: 0.24,
+        envMap: envMap
+      });
+      const habakiMesh = new THREE.Mesh(habakiGeo, habakiMat);
+      habakiMesh.position.set(-0.04, 0, 0);
+      katana.add(habakiMesh);
+
+      // C. Pierced Sukashi Tsuba Handguard
+      const tsubaShape = new THREE.Shape();
+      tsubaShape.absarc(0, 0, 0.42, 0, Math.PI * 2, false);
+
+      const slot = new THREE.Path();
+      slot.moveTo(-0.045, -0.16);
+      slot.lineTo(0.045, -0.16);
+      slot.lineTo(0.045, 0.16);
+      slot.lineTo(-0.045, 0.16);
+      slot.closePath();
+      tsubaShape.holes.push(slot);
+
+      for (let k = 0; k < 4; k++) {
+        const angle = (k * Math.PI) / 2 + Math.PI / 4;
+        const hole = new THREE.Path();
+        hole.absarc(Math.cos(angle) * 0.24, Math.sin(angle) * 0.24, 0.075, 0, Math.PI * 2, true);
+        tsubaShape.holes.push(hole);
+      }
+
+      const tsubaGeo = new THREE.ExtrudeGeometry(tsubaShape, {
+        depth: 0.055,
+        bevelEnabled: true,
+        bevelThickness: 0.012,
+        bevelSize: 0.01,
+        bevelSegments: 3
+      });
+      tsubaGeo.rotateY(Math.PI / 2);
+      const tsubaMat = new THREE.MeshStandardMaterial({
+        color: 0x14141a,
+        metalness: 0.92,
+        roughness: 0.28,
+        envMap: envMap
+      });
+      const tsubaMesh = new THREE.Mesh(tsubaGeo, tsubaMat);
+      tsubaMesh.position.set(-0.095, 0, 0);
+      katana.add(tsubaMesh);
+
+      const inlayGeo = new THREE.RingGeometry(0.35, 0.375, 48);
+      inlayGeo.rotateY(Math.PI / 2);
+      const inlayMat = new THREE.MeshBasicMaterial({ color: 0xff1e38, side: THREE.DoubleSide });
+      const inlay1 = new THREE.Mesh(inlayGeo, inlayMat);
+      inlay1.position.set(-0.032, 0, 0);
+      const inlay2 = inlay1.clone();
+      inlay2.position.set(-0.102, 0, 0);
+      katana.add(inlay1, inlay2);
+
+      // D. Tsuka Oval Hilt with Silk Wrap
+      const tsukaLen = 1.68;
+      const tsukaGeo = new THREE.CylinderGeometry(0.145, 0.16, tsukaLen, 28, 12);
+      tsukaGeo.rotateZ(Math.PI / 2);
+      tsukaGeo.scale(1, 1.28, 0.72);
+
+      const tsukaMat = new THREE.MeshStandardMaterial({
+        map: tsukaTex.map,
+        bumpMap: tsukaTex.bumpMap,
+        bumpScale: 0.025,
+        roughness: 0.65,
+        metalness: 0.15
+      });
+      const tsukaMesh = new THREE.Mesh(tsukaGeo, tsukaMat);
+      tsukaMesh.position.set(-0.1 - tsukaLen / 2, -0.02, 0);
+      tsukaMesh.rotation.z = 0.025;
+      katana.add(tsukaMesh);
+
+      const capGeo = new THREE.CylinderGeometry(0.162, 0.166, 0.11, 28);
+      capGeo.rotateZ(Math.PI / 2);
+      capGeo.scale(1, 1.3, 0.75);
+      const capMat = new THREE.MeshStandardMaterial({
+        color: 0x101014,
+        metalness: 0.92,
+        roughness: 0.24,
+        envMap: envMap
+      });
+      const fuchi = new THREE.Mesh(capGeo, capMat);
+      fuchi.position.set(-0.15, -0.005, 0);
+      const kashira = new THREE.Mesh(capGeo, capMat);
+      kashira.position.set(-0.1 - tsukaLen, -0.042, 0);
+      katana.add(fuchi, kashira);
+
+      katana.position.set(-1.6, 0, 0);
+      return { group: katana, edgeGlowMat };
+    }
+
+    function buildSayaScabbard(sayaTex, envMap) {
+      const sayaGroup = new THREE.Group();
+      const length = 5.6;
+      const curveAmount = 0.24;
+
+      const curvePoints = [];
+      for (let i = 0; i <= 40; i++) {
+        const t = i / 40;
+        const x = t * length;
+        const y = Math.sin(t * Math.PI) * curveAmount - t * 0.05;
+        curvePoints.push(new THREE.Vector3(x, y, 0));
+      }
+      const path = new THREE.CatmullRomCurve3(curvePoints);
+
+      const tubeGeo = new THREE.TubeGeometry(path, 72, 0.185, 24, false);
+      tubeGeo.scale(1, 1.15, 0.56);
+
+      const sayaMat = new THREE.MeshStandardMaterial({
+        map: sayaTex,
+        metalness: 0.35,
+        roughness: 0.15,
+        envMap: envMap,
+        envMapIntensity: 1.25
+      });
+      sayaGroup.add(new THREE.Mesh(tubeGeo, sayaMat));
+
+      const mouthGeo = new THREE.CylinderGeometry(0.21, 0.21, 0.16, 28);
+      mouthGeo.rotateZ(Math.PI / 2);
+      mouthGeo.scale(1, 1.18, 0.58);
+      const mouthMat = new THREE.MeshStandardMaterial({
+        color: 0xd90429,
+        metalness: 0.65,
+        roughness: 0.24,
+        envMap: envMap
+      });
+      const mouthMesh = new THREE.Mesh(mouthGeo, mouthMat);
+      mouthMesh.position.set(0.04, 0, 0);
+      sayaGroup.add(mouthMesh);
+
+      const endMesh = mouthMesh.clone();
+      endMesh.position.set(length - 0.03, -0.05, 0);
+      endMesh.scale.set(0.8, 0.95, 0.95);
+      sayaGroup.add(endMesh);
+
+      const sageoMat = new THREE.MeshStandardMaterial({
+        color: 0xff1e38,
+        roughness: 0.72,
+        metalness: 0.1
+      });
+      for (let w = 0; w < 9; w++) {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.016, 10, 32), sageoMat);
+        band.rotation.y = Math.PI / 2;
+        band.scale.set(0.58, 1.18, 1);
+        const wx = 1.15 + w * 0.036;
+        const wy = Math.sin((wx / length) * Math.PI) * curveAmount - (wx / length) * 0.05;
+        band.position.set(wx, wy, 0);
+        sayaGroup.add(band);
+      }
+
+      sayaGroup.position.set(-1.6, 0, 0);
+      return sayaGroup;
+    }
+
+    function buildShuriken(envMap) {
+      const shuriken = new THREE.Group();
+      const starShape = new THREE.Shape();
+      const points = 4;
+      const outerR = 0.56;
+      const innerR = 0.17;
+
+      for (let i = 0; i < points * 2; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const angle = (i * Math.PI) / points;
+        const sweep = i % 2 === 0 ? 0.09 : 0;
+        const x = Math.cos(angle + sweep) * r;
+        const y = Math.sin(angle + sweep) * r;
+        if (i === 0) starShape.moveTo(x, y);
+        else starShape.lineTo(x, y);
+      }
+      starShape.closePath();
+
+      const centerHole = new THREE.Path();
+      centerHole.absarc(0, 0, 0.085, 0, Math.PI * 2, true);
+      starShape.holes.push(centerHole);
+
+      const starGeo = new THREE.ExtrudeGeometry(starShape, {
+        depth: 0.018,
+        bevelEnabled: true,
+        bevelThickness: 0.016,
+        bevelSize: 0.022,
+        bevelSegments: 2
+      });
+      starGeo.center();
+
+      const steelMat = new THREE.MeshStandardMaterial({
+        color: 0xdbeafe,
+        metalness: 0.96,
+        roughness: 0.16,
+        envMap: envMap,
+        envMapIntensity: 1.55
+      });
+      shuriken.add(new THREE.Mesh(starGeo, steelMat));
+
+      const ringGeo = new THREE.RingGeometry(0.095, 0.145, 32);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xff1e38, side: THREE.DoubleSide });
+      const ring1 = new THREE.Mesh(ringGeo, ringMat);
+      ring1.position.z = 0.026;
+      const ring2 = ring1.clone();
+      ring2.position.z = -0.026;
+      shuriken.add(ring1, ring2);
+
+      return shuriken;
+    }
+
+    function buildKunai(envMap) {
+      const kunai = new THREE.Group();
+      const bladeGeo = new THREE.BufferGeometry();
+      const verts = new Float32Array([
+        0, 0.35, 0.045,
+        0, 0.35, -0.045,
+        0, 0.95, 0,
+        0.16, 0.32, 0,
+        -0.16, 0.32, 0,
+        0, 0.14, 0
+      ]);
+      const idx = [
+        0, 3, 2, 0, 2, 4, 0, 5, 3, 0, 4, 5,
+        1, 2, 3, 1, 4, 2, 1, 3, 5, 1, 5, 4
+      ];
+      bladeGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      bladeGeo.setIndex(idx);
+      bladeGeo.computeVertexNormals();
+
+      const bladeMat = new THREE.MeshStandardMaterial({
+        color: 0xf1f5f9,
+        metalness: 0.96,
+        roughness: 0.15,
+        envMap: envMap,
+        envMapIntensity: 1.65
+      });
+      kunai.add(new THREE.Mesh(bladeGeo, bladeMat));
+
+      const grip = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.032, 0.036, 0.38, 16),
+        new THREE.MeshStandardMaterial({ color: 0x0a0a0d, roughness: 0.8 })
+      );
+      grip.position.y = -0.05;
+      kunai.add(grip);
+
+      const wrapMat = new THREE.MeshBasicMaterial({ color: 0xff1e38 });
+      for (let i = 0; i < 5; i++) {
+        const w = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.008, 8, 20), wrapMat);
+        w.rotation.x = Math.PI / 2;
+        w.position.y = -0.18 + i * 0.065;
+        kunai.add(w);
+      }
+
+      const pommel = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.016, 12, 28), bladeMat);
+      pommel.position.y = -0.3;
+      kunai.add(pommel);
+
+      return kunai;
+    }
+
+    function buildToriiAndMoonBackdrop() {
+      const group = new THREE.Group();
+
+      // Crimson Eclipse Moon
+      const moonMat = new THREE.MeshBasicMaterial({
+        color: 0xd90429,
+        transparent: true,
+        opacity: 0.2,
+        fog: false
+      });
+      const moonMesh = new THREE.Mesh(new THREE.CircleGeometry(5.2, 64), moonMat);
+      moonMesh.position.set(0, 1.3, -14);
+      group.add(moonMesh);
+
+      // Eclipse Dark Core Disc (creates dramatic solar/lunar eclipse ring)
+      const eclipseCore = new THREE.Mesh(
+        new THREE.CircleGeometry(4.35, 64),
+        new THREE.MeshBasicMaterial({ color: 0x060608, fog: false })
+      );
+      eclipseCore.position.set(0.18, 1.42, -13.85);
+      group.add(eclipseCore);
+
+      // Minimalist Japanese Torii Gate Silhouette
+      const toriiMat = new THREE.MeshStandardMaterial({
+        color: 0x08080b,
+        roughness: 0.72,
+        metalness: 0.2
+      });
+
+      const pillarGeo = new THREE.CylinderGeometry(0.24, 0.3, 7.6, 20);
+      const leftPillar = new THREE.Mesh(pillarGeo, toriiMat);
+      leftPillar.position.set(-2.9, -0.4, -11.5);
+      leftPillar.rotation.z = -0.035;
+
+      const rightPillar = new THREE.Mesh(pillarGeo, toriiMat);
+      rightPillar.position.set(2.9, -0.4, -11.5);
+      rightPillar.rotation.z = 0.035;
+
+      const kasagiShape = new THREE.Shape();
+      kasagiShape.moveTo(-4.8, 0);
+      kasagiShape.quadraticCurveTo(0, -0.25, 4.8, 0);
+      kasagiShape.lineTo(4.5, 0.42);
+      kasagiShape.quadraticCurveTo(0, 0.14, -4.5, 0.42);
+      kasagiShape.closePath();
+
+      const kasagiGeo = new THREE.ExtrudeGeometry(kasagiShape, {
+        depth: 0.45,
+        bevelEnabled: true,
+        bevelThickness: 0.04,
+        bevelSize: 0.04,
+        bevelSegments: 2
+      });
+      kasagiGeo.center();
+      const kasagi = new THREE.Mesh(kasagiGeo, toriiMat);
+      kasagi.position.set(0, 3.25, -11.5);
+
+      const nuki = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.28, 0.32), toriiMat);
+      nuki.position.set(0, 2.15, -11.5);
+
+      const tablet = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.85, 0.36), toriiMat);
+      tablet.position.set(0, 2.68, -11.5);
+
+      group.add(leftPillar, rightPillar, kasagi, nuki, tablet);
+      return { group, moonMat };
+    }
+
+    function buildStonePlinth() {
+      const plinthGroup = new THREE.Group();
+
+      const topTier = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.35, 1.55, 0.35, 8),
+        new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.85, metalness: 0.2 })
+      );
+      const baseTier = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.75, 2.0, 0.45, 8),
+        new THREE.MeshStandardMaterial({ color: 0x09090c, roughness: 0.9, metalness: 0.15 })
+      );
+      baseTier.position.y = -0.38;
+
+      const runeRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.85, 0.92, 32),
+        new THREE.MeshBasicMaterial({ color: 0xff1e38, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      runeRing.rotation.x = -Math.PI / 2;
+      runeRing.position.y = 0.18;
+
+      plinthGroup.add(topTier, baseTier, runeRing);
+      plinthGroup.position.set(0, -3.8, 0);
+      return plinthGroup;
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. MAIN THREE.JS SCENE + EFFECTCOMPOSER UNREALBLOOM PIPELINE
+    // -----------------------------------------------------------------------
+    window.onload = function () {
+      const canvas = document.getElementById('shinobi-canvas');
+      let renderer;
+
+      try {
+        renderer = new THREE.WebGLRenderer({
+          canvas: canvas,
+          antialias: true,
+          alpha: true,
+          powerPreference: 'high-performance'
+        });
+      } catch (err) {
+        console.warn('WebGL fallback active:', err);
+        return;
+      }
+
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.25;
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x060608, 0.046);
+
+      const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 0, 8.2);
+
+      // Post-Processing Composer with Subtle Crisp Cinema Bloom
+      let composer = null;
+      if (typeof THREE.EffectComposer !== 'undefined' && typeof THREE.UnrealBloomPass !== 'undefined') {
+        composer = new THREE.EffectComposer(renderer);
+        const renderPass = new THREE.RenderPass(scene, camera);
+        composer.addPass(renderPass);
+
+        const bloomPass = new THREE.UnrealBloomPass(
+          new THREE.Vector2(window.innerWidth, window.innerHeight),
+          0.42, // Subtle cinema bloom strength
+          0.55, // Radius
+          0.78  // High threshold so only crimson hamon & specular highlights glow
+        );
+        composer.addPass(bloomPass);
+      }
+
+      const envMap = createStudioEnvMap(renderer);
+      const damascusTex = createDamascusTextures();
+      const tsukaTex = createTsukaItoTextures();
+      const sayaTex = createSayaLacquerTexture();
+
+      // Low-Key Architectural Lighting Rig
+      scene.add(new THREE.AmbientLight(0x14141c, 1.15));
+
+      const starkKeyLight = new THREE.DirectionalLight(0xfafafa, 2.0);
+      starkKeyLight.position.set(4, 7, 6);
+      scene.add(starkKeyLight);
+
+      const crimsonRimLight = new THREE.PointLight(0xff1e38, 4.8, 22);
+      crimsonRimLight.position.set(-4.2, 2.2, 2.8);
+      scene.add(crimsonRimLight);
+
+      const steelBackRim = new THREE.PointLight(0xfafafa, 3.4, 22);
+      steelBackRim.position.set(4.5, -2.5, -2.5);
+      scene.add(steelBackRim);
+
+      const bladeGlintLight = new THREE.PointLight(0xff1e38, 2.8, 12);
+      bladeGlintLight.position.set(0, 0.5, 2.5);
+      scene.add(bladeGlintLight);
+
+      // Build 3D Shinobi World
+      const masterRig = new THREE.Group();
+      scene.add(masterRig);
+
+      const katanaObj = buildKatanaAssembly(damascusTex, tsukaTex, envMap);
+      const sayaScabbard = buildSayaScabbard(sayaTex, envMap);
+      masterRig.add(katanaObj.group);
+      masterRig.add(sayaScabbard);
+
+      const shurikens = [];
+      for (let i = 0; i < 3; i++) {
+        const s = buildShuriken(envMap);
+        scene.add(s);
+        shurikens.push(s);
+      }
+
+      const kunais = [];
+      for (let i = 0; i < 2; i++) {
+        const k = buildKunai(envMap);
+        scene.add(k);
+        kunais.push(k);
+      }
+
+      const backdrop = buildToriiAndMoonBackdrop();
+      scene.add(backdrop.group);
+
+      const stonePlinth = buildStonePlinth();
+      scene.add(stonePlinth);
+
+      // Rising Crimson Ash & Ember Particles
+      const emberCount = 360;
+      const emberPos = new Float32Array(emberCount * 3);
+      const emberCol = new Float32Array(emberCount * 3);
+      const emberSpeeds = new Float32Array(emberCount);
+
+      const cCrimson = new THREE.Color(0xff1e38);
+      const cWhite = new THREE.Color(0xfafafa);
+      const cDarkRed = new THREE.Color(0x99041e);
+
+      for (let i = 0; i < emberCount; i++) {
+        const i3 = i * 3;
+        emberPos[i3] = (Math.random() - 0.5) * 18;
+        emberPos[i3 + 1] = (Math.random() - 0.5) * 14;
+        emberPos[i3 + 2] = (Math.random() - 0.5) * 14;
+        emberSpeeds[i] = 0.007 + Math.random() * 0.016;
+
+        const r = Math.random();
+        const col = r < 0.55 ? cCrimson : r < 0.82 ? cDarkRed : cWhite;
+        emberCol[i3] = col.r;
+        emberCol[i3 + 1] = col.g;
+        emberCol[i3 + 2] = col.b;
+      }
+
+      const emberGeo = new THREE.BufferGeometry();
+      emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+      emberGeo.setAttribute('color', new THREE.BufferAttribute(emberCol, 3));
+
+      const emberField = new THREE.Points(
+        emberGeo,
+        new THREE.PointsMaterial({
+          size: 0.05,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false
+        })
+      );
+      scene.add(emberField);
+
+      // ---------------------------------------------------------------------
+      // Scroll & Pointer Telemetry
+      // ---------------------------------------------------------------------
+      let targetScroll = 0;
+      let smoothScroll = 0;
+      let pointerX = 0;
+      let pointerY = 0;
+      let smoothPointerX = 0;
+      let smoothPointerY = 0;
+
+      const topRailEl = document.getElementById('top-blade-rail');
+      const vertRailEl = document.getElementById('vertical-blade-rail');
+      const telemetryEl = document.getElementById('chapter-telemetry');
+
+      const CHAPTER_LABELS = [
+        'I // UNSHEATHE',
+        'II // DISCIPLINE',
+        'III // ARTIFACTS',
+        'IV // PHILOSOPHY',
+        'V // COLOPHON'
+      ];
+
+      function onScrollUpdate() {
+        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+        targetScroll = maxScroll > 0 ? Math.min(Math.max(window.scrollY / maxScroll, 0), 1) : 0;
+
+        const pct = `${(targetScroll * 100).toFixed(2)}%`;
+        if (topRailEl) topRailEl.style.width = pct;
+        if (vertRailEl) vertRailEl.style.height = pct;
+
+        const ch = Math.min(4, Math.floor(targetScroll * 5));
+        if (telemetryEl) telemetryEl.textContent = CHAPTER_LABELS[ch];
+      }
+
+      window.addEventListener('scroll', onScrollUpdate, { passive: true });
+      onScrollUpdate();
+
+      window.addEventListener(
+        'mousemove',
+        (e) => {
+          pointerX = (e.clientX / window.innerWidth) * 2 - 1;
+          pointerY = -(e.clientY / window.innerHeight) * 2 + 1;
+        },
+        { passive: true }
+      );
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // ---------------------------------------------------------------------
+      // 5-Chapter Cinematic Keyframes
+      // ---------------------------------------------------------------------
+      const KEYFRAMES = [
+        {
+          // Ch I: Unsheathe
+          camX: 0.85, camY: 0.15, camZ: 7.5,
+          rigX: 0.95, rigY: 0.15, rigZ: 0.0,
+          rigRotX: 0.18, rigRotY: -0.28, rigRotZ: 0.42,
+          unsheathe: 0.55,
+          sayaDropY: -0.35, sayaOpacity: 1.0,
+          weaponSpread: 1.0,
+          moonOpacity: 0.18,
+          plinthY: -4.2
+        },
+        {
+          // Ch II: Discipline (Macro Damascus Sweep)
+          camX: -1.1, camY: 0.25, camZ: 4.45,
+          rigX: -0.85, rigY: 0.1, rigZ: 0.4,
+          rigRotX: 0.35, rigRotY: 0.55, rigRotZ: 0.18,
+          unsheathe: 2.9,
+          sayaDropY: -2.6, sayaOpacity: 0.2,
+          weaponSpread: 1.35,
+          moonOpacity: 0.22,
+          plinthY: -4.2
+        },
+        {
+          // Ch III: Forged Artifacts
+          camX: 0.0, camY: -0.35, camZ: 7.9,
+          rigX: 0.0, rigY: 0.35, rigZ: -0.6,
+          rigRotX: -0.15, rigRotY: 0.15, rigRotZ: -0.32,
+          unsheathe: 4.6,
+          sayaDropY: -5.0, sayaOpacity: 0.0,
+          weaponSpread: 1.65,
+          moonOpacity: 0.28,
+          plinthY: -4.2
+        },
+        {
+          // Ch IV: Philosophy (Crimson Eclipse & Torii Silhouette)
+          camX: 0.0, camY: 0.2, camZ: 8.6,
+          rigX: 0.0, rigY: -0.1, rigZ: -1.2,
+          rigRotX: 0.05, rigRotY: Math.PI * 0.12, rigRotZ: 0.78,
+          unsheathe: 5.6,
+          sayaDropY: -6.0, sayaOpacity: 0.0,
+          weaponSpread: 1.25,
+          moonOpacity: 0.52,
+          plinthY: -3.2
+        },
+        {
+          // Ch V: Colophon (Katana planted vertically into basalt stone plinth)
+          camX: 1.5, camY: 0.35, camZ: 7.4,
+          rigX: -1.45, rigY: 0.45, rigZ: 0.2,
+          rigRotX: 0.0, rigRotY: 0.35, rigRotZ: -Math.PI / 2,
+          unsheathe: 6.5,
+          sayaDropY: -6.0, sayaOpacity: 0.0,
+          weaponSpread: 1.15,
+          moonOpacity: 0.44,
+          plinthY: -1.78
+        }
+      ];
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function sampleChoreography(progress) {
+        const scaled = progress * (KEYFRAMES.length - 1);
+        const i = Math.min(Math.floor(scaled), KEYFRAMES.length - 2);
+        const rawT = scaled - i;
+        const t = rawT * rawT * (3 - 2 * rawT);
+        const k0 = KEYFRAMES[i];
+        const k1 = KEYFRAMES[i + 1];
+
+        const out = {};
+        for (const key in k0) {
+          out[key] = lerp(k0[key], k1[key], t);
+        }
+        return out;
+      }
+
+      // ---------------------------------------------------------------------
+      // 60 FPS Render Loop
+      // ---------------------------------------------------------------------
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const elapsed = clock.getElapsedTime();
+
+        smoothScroll += (targetScroll - smoothScroll) * 0.065;
+        smoothPointerX += (pointerX - smoothPointerX) * 0.055;
+        smoothPointerY += (pointerY - smoothPointerY) * 0.055;
+
+        const state = sampleChoreography(smoothScroll);
+        const isMobile = window.innerWidth < 768;
+        const xFactor = isMobile ? 0.32 : 1.0;
+        const zMobile = isMobile ? 1.8 : 0.0;
+
+        camera.position.x = state.camX * xFactor + smoothPointerX * 0.38;
+        camera.position.y = state.camY + smoothPointerY * 0.28;
+        camera.position.z = state.camZ + zMobile;
+        camera.lookAt(0, 0, 0);
+
+        masterRig.position.set(
+          state.rigX * xFactor,
+          state.rigY + Math.sin(elapsed * 1.25) * 0.045,
+          state.rigZ
+        );
+        masterRig.rotation.set(
+          state.rigRotX - smoothPointerY * 0.14,
+          state.rigRotY + smoothPointerX * 0.22,
+          state.rigRotZ
+        );
+
+        // Saya Unsheathing Mechanics
+        sayaScabbard.visible = state.sayaOpacity > 0.02;
+        sayaScabbard.position.set(
+          -1.6 + state.unsheathe,
+          state.sayaDropY * Math.max(0, smoothScroll * 2.2),
+          0
+        );
+        sayaScabbard.rotation.z = -state.unsheathe * 0.04;
+
+        katanaObj.edgeGlowMat.opacity = 0.55 + Math.sin(elapsed * 3.0) * 0.25;
+        bladeGlintLight.position.x = Math.sin(elapsed * 1.4) * 2.4;
+
+        // Orbiting Shurikens
+        shurikens.forEach((shuriken, idx) => {
+          const angle = elapsed * (0.52 + idx * 0.12) + (idx * Math.PI * 2) / 3;
+          const radius = (2.3 + idx * 0.45) * state.weaponSpread * (isMobile ? 0.65 : 1.0);
+          shuriken.position.set(
+            Math.cos(angle) * radius,
+            Math.sin(angle * 1.2) * 1.35 + (idx - 1) * 0.55,
+            Math.sin(angle) * 1.6 - 0.5
+          );
+          shuriken.rotation.z = elapsed * (4.0 + idx * 0.8);
+          shuriken.rotation.x = 0.65 + Math.sin(elapsed + idx) * 0.25;
+          shuriken.rotation.y = elapsed * 0.85;
+        });
+
+        // Flanking Kunai
+        kunais.forEach((kunai, idx) => {
+          const side = idx === 0 ? -1 : 1;
+          const hoverY = Math.sin(elapsed * 1.8 + idx * Math.PI) * 0.18;
+          kunai.position.set(
+            side * (2.65 * state.weaponSpread * (isMobile ? 0.55 : 1.0)),
+            hoverY - 0.2,
+            0.35 - idx * 0.4
+          );
+          kunai.rotation.z = side * (0.45 + smoothScroll * 0.35);
+          kunai.rotation.y = elapsed * 0.85 * side;
+        });
+
+        backdrop.moonMat.opacity = state.moonOpacity;
+        backdrop.group.position.x = -smoothPointerX * 0.32;
+
+        stonePlinth.position.x = state.rigX * xFactor;
+        stonePlinth.position.y = state.plinthY;
+        stonePlinth.visible = smoothScroll > 0.68;
+
+        const posAttr = emberGeo.attributes.position;
+        for (let i = 0; i < emberCount; i++) {
+          const i3 = i * 3;
+          posAttr.array[i3 + 1] += emberSpeeds[i];
+          posAttr.array[i3] += Math.sin(elapsed * 0.8 + i) * 0.0025;
+          if (posAttr.array[i3 + 1] > 7) posAttr.array[i3 + 1] = -7;
+        }
+        posAttr.needsUpdate = true;
+
+        if (composer) {
+          composer.render();
+        } else {
+          renderer.render(scene, camera);
+        }
+      }
+
+      animate();
+    };
+  </script>
+</body>
+</html>
